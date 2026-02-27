@@ -1,0 +1,546 @@
+import { useState } from 'react';
+import {
+  Box,
+  Typography,
+  Card,
+  CardContent,
+  Accordion,
+  AccordionSummary,
+  TextField,
+  MenuItem,
+  Button,
+  Grid,
+  IconButton,
+  Switch,
+  FormControlLabel,
+  Checkbox,
+  FormGroup,
+  Alert,
+  TableContainer,
+  Table,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableBody,
+  Paper,
+} from '@mui/material';
+import {
+  ExpandMore,
+  Add,
+  Visibility,
+  Edit,
+  FirstPage,
+  LastPage,
+  KeyboardArrowLeft,
+  KeyboardArrowRight,
+} from '@mui/icons-material';
+
+interface FocusModelRow {
+  id: string;
+  sNo: number;
+  modelCode: string;
+  modelName: string;
+  status: boolean;
+}
+
+const FocusModelPage = () => {
+  const [accordionExpanded, setAccordionExpanded] = useState<string | false>(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const [formData, setFormData] = useState({ selectedModels: [] as string[] });
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const [searchFilters, setSearchFilters] = useState({
+    model: '',
+    status: 'All',
+  });
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [jumpToPage, setJumpToPage] = useState('');
+
+  // Mock models - in real app, fetch from Model master
+  const availableModels = [
+    { code: 'MOD001', name: 'Model 1' },
+    { code: 'MOD002', name: 'Model 2' },
+    { code: 'MOD003', name: 'Model 3' },
+    { code: 'MOD004', name: 'Model 4' },
+  ];
+
+  const mockFocusModels: FocusModelRow[] = [
+    { id: '1', sNo: 1, modelCode: 'MOD001', modelName: 'Model 1', status: true },
+    { id: '2', sNo: 2, modelCode: 'MOD002', modelName: 'Model 2', status: true },
+    { id: '3', sNo: 3, modelCode: 'MOD003', modelName: 'Model 3', status: false },
+  ];
+  const [focusModels, setFocusModels] = useState<FocusModelRow[]>(mockFocusModels);
+
+  const handleAccordionChange = (panel: string) => (_event: React.SyntheticEvent, isExpanded: boolean) => {
+    setAccordionExpanded(isExpanded ? panel : false);
+    if (!isExpanded && panel === 'view') {
+      setShowSearchResults(false);
+    }
+  };
+
+  const handleModelToggle = (modelCode: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      selectedModels: prev.selectedModels.includes(modelCode)
+        ? prev.selectedModels.filter((code) => code !== modelCode)
+        : [...prev.selectedModels, modelCode],
+    }));
+    setError('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    if (formData.selectedModels.length === 0) {
+      setError('At least one Model must be selected.');
+      return;
+    }
+    setLoading(true);
+    setTimeout(() => {
+      setLoading(false);
+      setSuccess(true);
+      // Add each selected model as a focus model
+      const newFocusModels: FocusModelRow[] = formData.selectedModels.map((modelCode, index) => {
+        const model = availableModels.find((m) => m.code === modelCode);
+        return {
+          id: String(focusModels.length + index + 1),
+          sNo: focusModels.length + index + 1,
+          modelCode: modelCode,
+          modelName: model?.name || modelCode,
+          status: true,
+        };
+      });
+      setFocusModels((prev) => [...prev, ...newFocusModels]);
+      setFormData({ selectedModels: [] });
+      setTimeout(() => setSuccess(false), 3000);
+    }, 1000);
+  };
+
+  const handleCancel = () => {
+    setFormData({ selectedModels: [] });
+    setError('');
+    setSuccess(false);
+  };
+
+  const handleFilterChange = (field: string, value: string) => {
+    setSearchFilters((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSearch = () => {
+    setShowSearchResults(true);
+    setPage(0);
+  };
+
+  const handleClearSearch = () => {
+    setSearchFilters({ model: '', status: 'All' });
+    setShowSearchResults(false);
+  };
+
+  const handleStatusToggle = (id: string, currentStatus: boolean) => {
+    setFocusModels((prev) =>
+      prev.map((fm) => (fm.id === id ? { ...fm, status: !currentStatus } : fm))
+    );
+  };
+
+  const handleEdit = (row: FocusModelRow) => {
+    setFormData({ selectedModels: [row.modelCode] });
+    setFocusModels((prev) => prev.filter((fm) => fm.id !== row.id));
+    setAccordionExpanded('create');
+  };
+
+  const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setPage(0);
+  };
+
+  const handleJumpToPage = () => {
+    const pageNum = parseInt(jumpToPage, 10);
+    if (!isNaN(pageNum) && pageNum > 0 && pageNum <= Math.ceil(focusModels.length / rowsPerPage)) {
+      setPage(pageNum - 1);
+      setJumpToPage('');
+    }
+  };
+
+  const handleFirstPage = () => setPage(0);
+  const handleLastPage = () => setPage(Math.max(0, Math.ceil(focusModels.length / rowsPerPage) - 1));
+  const handlePreviousPage = () => setPage((prev) => Math.max(0, prev - 1));
+  const handleNextPage = () => setPage((prev) => Math.min(Math.ceil(focusModels.length / rowsPerPage) - 1, prev + 1));
+
+  const filteredFocusModels = focusModels.filter((fm) => {
+    return (
+      (searchFilters.model === '' || fm.modelCode.toLowerCase().includes(searchFilters.model.toLowerCase()) || fm.modelName.toLowerCase().includes(searchFilters.model.toLowerCase())) &&
+      (searchFilters.status === 'All' || fm.status === (searchFilters.status === 'Active'))
+    );
+  });
+
+  const displayedRows = filteredFocusModels.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+
+  return (
+    <Box>
+      {error && (
+        <Alert severity="error" sx={{ mb: 1.5, borderRadius: 2 }}>
+          {error}
+        </Alert>
+      )}
+      {success && (
+        <Alert severity="success" sx={{ mb: 1.5, borderRadius: 2 }}>
+          Focus Model(s) created successfully!
+        </Alert>
+      )}
+
+      {/* Create Accordion - Single Line */}
+      <Accordion
+        expanded={accordionExpanded === 'create'}
+        onChange={handleAccordionChange('create')}
+        sx={{
+          mb: accordionExpanded === 'create' ? 1.5 : 1.5,
+          border: '1px solid',
+          borderColor: accordionExpanded === 'create' ? '#5e72e4' : 'divider',
+          borderRadius: 1,
+          boxShadow: accordionExpanded === 'create' ? '0 0 0 2px rgba(94, 114, 228, 0.2)' : 'none',
+          '&:before': {
+            display: 'none',
+          },
+        }}
+      >
+        <AccordionSummary
+          expandIcon={<ExpandMore />}
+          sx={{
+            minHeight: 48,
+            py: 1,
+            px: 2,
+            '&.Mui-expanded': {
+              minHeight: 48,
+              bgcolor: accordionExpanded === 'create' ? 'rgba(94, 114, 228, 0.04)' : 'transparent',
+            },
+            '&:hover': {
+              bgcolor: 'rgba(94, 114, 228, 0.04)',
+            },
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Add sx={{ fontSize: 20, color: accordionExpanded === 'create' ? '#5e72e4' : '#8392ab' }} />
+            <Typography
+              variant="body1"
+              sx={{
+                fontWeight: 600,
+                fontSize: '0.875rem',
+                color: accordionExpanded === 'create' ? '#5e72e4' : '#344767',
+              }}
+            >
+              Create Focus Model
+            </Typography>
+          </Box>
+        </AccordionSummary>
+      </Accordion>
+
+      {/* Create Focus Model Card - Appears below accordion when expanded */}
+      {accordionExpanded === 'create' && (
+        <Card
+          elevation={0}
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 1,
+            mb: 1.5,
+            backgroundColor: '#ffffff',
+            boxShadow: '0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.1), 0 0.125rem 0.25rem -0.0625rem rgba(0, 0, 0, 0.06)',
+          }}
+        >
+          <CardContent sx={{ p: 2.5 }}>
+            <Box component="form" onSubmit={handleSubmit}>
+            <Grid container spacing={2} sx={{ mb: 2 }}>
+              <Grid item xs={12}>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600, color: '#344767' }}>
+                  Model * (Multi-select)
+                </Typography>
+                <FormGroup>
+                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                    {availableModels.map((model) => (
+                      <FormControlLabel
+                        key={model.code}
+                        control={
+                          <Checkbox
+                            checked={formData.selectedModels.includes(model.code)}
+                            onChange={() => handleModelToggle(model.code)}
+                            size="small"
+                          />
+                        }
+                        label={`${model.code} - ${model.name}`}
+                        sx={{ m: 0 }}
+                      />
+                    ))}
+                  </Box>
+                </FormGroup>
+              </Grid>
+            </Grid>
+            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
+              <Button variant="outlined" onClick={handleCancel} size="medium" sx={{ px: 3, py: 1, fontWeight: 600 }}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="contained" disabled={loading} size="medium" sx={{ px: 3, py: 1, fontWeight: 600 }}>
+                {loading ? 'Saving...' : 'Save'}
+              </Button>
+            </Box>
+            </Box>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* View Focus Model Accordion - Single Line */}
+      <Accordion
+        expanded={accordionExpanded === 'view'}
+        onChange={handleAccordionChange('view')}
+        sx={{
+          mb: accordionExpanded === 'view' ? 1.5 : 1.5,
+          border: '1px solid',
+          borderColor: accordionExpanded === 'view' ? '#5e72e4' : 'divider',
+          borderRadius: 1,
+          boxShadow: accordionExpanded === 'view' ? '0 0 0 2px rgba(94, 114, 228, 0.2)' : 'none',
+          '&:before': {
+            display: 'none',
+          },
+        }}
+      >
+        <AccordionSummary
+          expandIcon={<ExpandMore />}
+          sx={{
+            minHeight: 48,
+            py: 1,
+            px: 2,
+            '&.Mui-expanded': {
+              minHeight: 48,
+              bgcolor: accordionExpanded === 'view' ? 'rgba(94, 114, 228, 0.04)' : 'transparent',
+            },
+            '&:hover': {
+              bgcolor: 'rgba(94, 114, 228, 0.04)',
+            },
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            <Visibility sx={{ fontSize: 20, color: accordionExpanded === 'view' ? '#5e72e4' : '#8392ab' }} />
+            <Typography
+              variant="body1"
+              sx={{
+                fontWeight: 600,
+                fontSize: '0.875rem',
+                color: accordionExpanded === 'view' ? '#5e72e4' : '#344767',
+              }}
+            >
+              View Focus Model
+            </Typography>
+          </Box>
+        </AccordionSummary>
+      </Accordion>
+
+      {/* Search Card - Appears below accordion when expanded */}
+      {accordionExpanded === 'view' && (
+        <Card
+          elevation={0}
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 1,
+            mb: showSearchResults ? 1.5 : 1.5,
+            backgroundColor: '#ffffff',
+            boxShadow: '0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.1), 0 0.125rem 0.25rem -0.0625rem rgba(0, 0, 0, 0.06)',
+          }}
+        >
+          <CardContent sx={{ p: 2.5 }}>
+            <Grid container spacing={1.5} sx={{ mb: 2 }}>
+              <Grid item xs={12} sm={6} md={4}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Model"
+                  value={searchFilters.model}
+                  onChange={(e) => handleFilterChange('model', e.target.value)}
+                />
+              </Grid>
+              <Grid item xs={12} sm={6} md={4}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Status"
+                  select
+                  value={searchFilters.status}
+                  onChange={(e) => handleFilterChange('status', e.target.value)}
+                >
+                  <MenuItem value="All">All</MenuItem>
+                  <MenuItem value="Active">Active</MenuItem>
+                  <MenuItem value="Inactive">Inactive</MenuItem>
+                </TextField>
+              </Grid>
+            </Grid>
+            <Box sx={{ display: 'flex', gap: 1.5, justifyContent: 'flex-end' }}>
+              <Button variant="outlined" onClick={handleClearSearch} size="small" sx={{ px: 2.5, py: 0.75, fontWeight: 600 }}>
+                Cancel
+              </Button>
+              <Button variant="contained" onClick={handleSearch} size="small" sx={{ px: 2.5, py: 0.75, fontWeight: 600 }}>
+                Search
+              </Button>
+            </Box>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Focus Model List Card - Appears below search when search is clicked */}
+      {accordionExpanded === 'view' && showSearchResults && (
+        <Card
+          elevation={0}
+          sx={{
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 1,
+            backgroundColor: '#ffffff',
+            boxShadow: '0 0.25rem 0.375rem -0.0625rem rgba(0, 0, 0, 0.1), 0 0.125rem 0.25rem -0.0625rem rgba(0, 0, 0, 0.06)',
+          }}
+        >
+          <CardContent sx={{ p: 2.5 }}>
+                <TableContainer component={Paper} elevation={0} sx={{ border: 'none', borderRadius: 2 }}>
+                  <Table stickyHeader aria-label="focus model table">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell sx={{ fontWeight: 600, bgcolor: '#f8f9fa', color: '#8392ab', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #dee2e6' }}>
+                          S.No
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600, bgcolor: '#f8f9fa', color: '#8392ab', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #dee2e6' }}>
+                          Model Code
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600, bgcolor: '#f8f9fa', color: '#8392ab', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #dee2e6' }}>
+                          Model Name
+                        </TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 600, bgcolor: '#f8f9fa', color: '#8392ab', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #dee2e6' }}>
+                          Status
+                        </TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 600, bgcolor: '#f8f9fa', color: '#8392ab', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.5px', borderBottom: '1px solid #dee2e6' }}>
+                          Edit
+                        </TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {displayedRows.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} align="center" sx={{ py: 6 }}>
+                            <Typography variant="body2" color="text.secondary">
+                              No data available
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        displayedRows.map((row, index) => (
+                          <TableRow
+                            hover
+                            key={row.id}
+                            sx={{
+                              '&:hover': { bgcolor: '#f8f9fa' },
+                              transition: 'background-color 0.15s ease',
+                              '&:last-child td': { borderBottom: 'none' },
+                            }}
+                          >
+                            <TableCell sx={{ py: 1.5, fontSize: '0.875rem', color: '#344767', borderBottom: '1px solid #dee2e6' }}>
+                              {page * rowsPerPage + index + 1}
+                            </TableCell>
+                            <TableCell sx={{ py: 1.5, fontSize: '0.875rem', color: '#344767', borderBottom: '1px solid #dee2e6' }}>
+                              {row.modelCode}
+                            </TableCell>
+                            <TableCell sx={{ py: 1.5, fontSize: '0.875rem', color: '#344767', borderBottom: '1px solid #dee2e6' }}>
+                              {row.modelName}
+                            </TableCell>
+                            <TableCell align="center" sx={{ py: 1.5, fontSize: '0.875rem', borderBottom: '1px solid #dee2e6' }}>
+                              <FormControlLabel
+                                control={
+                                  <Switch
+                                    checked={row.status}
+                                    onChange={() => handleStatusToggle(row.id, row.status)}
+                                    name={`status-${row.id}`}
+                                    color="primary"
+                                  />
+                                }
+                                label={row.status ? 'Active' : 'Inactive'}
+                                labelPlacement="top"
+                                sx={{ '& .MuiFormControlLabel-label': { fontSize: '0.75rem', color: '#344767' } }}
+                              />
+                            </TableCell>
+                            <TableCell align="center" sx={{ py: 1.5, fontSize: '0.875rem', borderBottom: '1px solid #dee2e6' }}>
+                              <IconButton
+                                size="small"
+                                onClick={() => handleEdit(row)}
+                                sx={{
+                                  color: '#11cdef',
+                                  '&:hover': {
+                                    bgcolor: 'rgba(17, 205, 239, 0.08)',
+                                  },
+                                }}
+                              >
+                                <Edit fontSize="small" />
+                              </IconButton>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+
+                {/* Pagination */}
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2, px: 2 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Total Records: {filteredFocusModels.length}
+                  </Typography>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="body2" color="text.secondary">
+                      Page Size:
+                    </Typography>
+                    <TextField
+                      select
+                      value={rowsPerPage}
+                      onChange={handleChangeRowsPerPage}
+                      size="small"
+                      sx={{ width: 80 }}
+                    >
+                      <MenuItem value={10}>10</MenuItem>
+                      <MenuItem value={25}>25</MenuItem>
+                      <MenuItem value={50}>50</MenuItem>
+                      <MenuItem value={100}>100</MenuItem>
+                    </TextField>
+                    <IconButton onClick={handleFirstPage} disabled={page === 0}>
+                      <FirstPage />
+                    </IconButton>
+                    <IconButton onClick={handlePreviousPage} disabled={page === 0}>
+                      <KeyboardArrowLeft />
+                    </IconButton>
+                    <Typography variant="body2" color="text.secondary">
+                      Page {page + 1} of {Math.ceil(filteredFocusModels.length / rowsPerPage) || 1}
+                    </Typography>
+                    <IconButton onClick={handleNextPage} disabled={page >= Math.ceil(filteredFocusModels.length / rowsPerPage) - 1}>
+                      <KeyboardArrowRight />
+                    </IconButton>
+                    <IconButton onClick={handleLastPage} disabled={page >= Math.ceil(filteredFocusModels.length / rowsPerPage) - 1}>
+                      <LastPage />
+                    </IconButton>
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                      Jump to Page:
+                    </Typography>
+                    <TextField
+                      type="number"
+                      value={jumpToPage}
+                      onChange={(e) => setJumpToPage(e.target.value)}
+                      onBlur={handleJumpToPage}
+                      size="small"
+                      sx={{ width: 60 }}
+                      inputProps={{ min: 1, max: Math.ceil(filteredFocusModels.length / rowsPerPage) || 1 }}
+                    />
+                  </Box>
+                </Box>
+          </CardContent>
+        </Card>
+      )}
+    </Box>
+  );
+};
+
+export default FocusModelPage;
